@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Digit release workbench</title>
+<style nonce="__NONCE__">
+:root{--ink:#14110f;--mute:#4b4640;--bg:#fbfaf6;--card:#fff;--line:#cdc7b8;--acc:#1a3cb4;--ok:#0b6b2f;--bad:#a4141c}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:52rem;margin:0 auto;padding:3rem 1.25rem 7rem}
+h1,h2,h3{font-family:ui-serif,Georgia,"Times New Roman",serif;font-weight:600;letter-spacing:-.01em}
+h1{font-size:2.4rem;line-height:1.15;margin:0 0 .5rem}
+h2{font-size:1.4rem;margin:0 0 .5rem}
+h3{font-size:1rem;margin:1rem 0 0}
+.lede,.note{color:var(--mute);max-width:38rem;margin:.25rem 0}
+.note{font-size:.88rem}
+section{border-top:1px solid var(--line);padding:2rem 0}
+.row{display:flex;flex-wrap:wrap;gap:.6rem;align-items:center;margin:.75rem 0}
+button{font:inherit;font-size:.9rem;padding:.4rem .9rem;border:1.5px solid var(--ink);background:var(--card);color:var(--ink);border-radius:6px;cursor:pointer}
+button.p{background:var(--ink);color:#fff}
+button:disabled{opacity:.4;cursor:not-allowed}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+label{display:block;font-size:.85rem;color:var(--mute);margin:.6rem 0 .2rem}
+textarea,input[type=text]{width:100%;font:.8rem ui-monospace,Menlo,monospace;border:1.5px solid var(--line);border-radius:6px;padding:.5rem;background:var(--card);color:var(--ink)}
+textarea{height:6rem}
+.mono{font:.8rem ui-monospace,Menlo,monospace;word-break:break-all}
+.k{display:grid;grid-template-columns:repeat(auto-fit,minmax(7rem,1fr));gap:1rem;margin:1rem 0}
+.k b{display:block;font:600 1.7rem ui-serif,Georgia,serif}
+.k span{font-size:.75rem;color:var(--mute);text-transform:uppercase;letter-spacing:.07em}
+.bars,.lab{display:flex;gap:.4rem}
+.bars{align-items:flex-end;height:7rem;margin-top:.75rem}
+.bars div{flex:1;background:var(--acc);min-height:2px}
+.lab i{flex:1;text-align:center;font:.75rem ui-monospace,monospace;font-style:normal}
+.pill{display:inline-block;padding:0 .65rem;border-radius:99px;font-weight:600;font-size:.85rem;border:1.5px solid}
+.pill.ok{color:var(--ok)}.pill.bad{color:var(--bad)}
+.pred{display:flex;flex-wrap:wrap;gap:2rem;align-items:flex-start;margin-top:1rem}
+.grid{display:grid;grid-template-columns:repeat(8,minmax(0,2.6rem));gap:3px}
+.grid input{width:100%;aspect-ratio:1;text-align:center;border:1px solid var(--line);border-radius:4px;font:.8rem ui-monospace,monospace;padding:0}
+#dg{font:600 4.5rem/1 ui-serif,Georgia,serif;margin-bottom:.5rem}
+#st{position:fixed;left:0;right:0;bottom:0;padding:.7rem 1.25rem;background:var(--ink);color:#fff;font-size:.9rem}
+#st.err{background:var(--bad)}
+</style>
+</head>
+<body>
+<main>
+<h1>Digit release workbench</h1>
+<p class="lede">Load data, compare two models, gate a release, then serve and replay predictions. Everything stays on this machine.</p>
+
+<section><h2>1 · Data</h2>
+<div class="row"><button id="lb" class="p">Load bundled pair</button></div>
+<div class="row"><label>Train CSV <input id="ftr" type="file" accept=".csv,text/csv"></label>
+<label>Test CSV <input id="fte" type="file" accept=".csv,text/csv"></label>
+<button id="lf">Import files</button></div>
+<p class="note">Headerless rows: 64 pixels (0–16), digit, optional group id. Max 400 train / 200 test rows. Choosing a new file clears results and stops serving.</p></section>
+
+<section><h2>2 · Inspect</h2><div id="diag"></div><div id="chart"></div><p class="mono" id="sha"></p></section>
+
+<section><h2>3 · Compare</h2>
+<div class="row"><button id="cmp" class="p">Run comparison</button></div><div id="exp"></div></section>
+
+<section><h2>4 · Package</h2>
+<div class="row"><button id="rel" class="p">Build package</button><button id="xp">Export package</button><button id="xn">Export pin</button></div>
+<label for="pkg">Package (canonical JSON)</label><textarea id="pkg" spellcheck="false"></textarea>
+<label for="pin">Trusted pin</label><input id="pin" type="text" spellcheck="false">
+<div class="row"><label>Import package <input id="ip" type="file"></label><label>Import pin <input id="in" type="file"></label></div>
+<p class="note">Keep the pin separate from the package: it is what makes tampering detectable.</p></section>
+
+<section><h2>5 · Serve &amp; predict</h2>
+<div class="row"><button id="act" class="p">Verify &amp; activate</button><button id="dea">Deactivate</button></div>
+<p class="mono" id="srv"></p>
+<div class="pred"><div id="g" class="grid" role="group" aria-label="8 by 8 pixel grid, values 0 to 16"></div>
+<div><div id="dg" aria-live="polite">–</div><div class="row" id="smp"></div><div class="row"><button id="prd" class="p">Send over loopback HTTP</button></div>
+<p class="note">Samples are hand-drawn, not dataset rows.</p></div></div></section>
+
+<section><h2>6 · Trace &amp; replay</h2>
+<label for="trc">Trace (editable)</label><textarea id="trc" spellcheck="false"></textarea>
+<div class="row"><button id="rep" class="p">Replay on server</button><button id="xt">Export trace</button><label>Import trace <input id="it" type="file"></label></div>
+<p class="note">The server recomputes the digit and digest against the active package and rejects any edit.</p></section>
+</main>
+<div id="st" role="status" aria-live="polite">Ready.</div>
+
+<script nonce="__NONCE__">
+const $=i=>document.getElementById(i),pc=x=>(100*x).toFixed(1)+'%';
+const S={v:0,loaded:false,diag:null,exp:null,act:null,busy:false};
+function h(t,c,x){const e=document.createElement(t);if(c)e.className=c;if(x!==undefined)e.textContent=x;return e}
+function kv(box,rows){const k=h('div','k');for(const[l,v]of rows){const d=h('div');d.append(h('b','',v),h('span','',l));k.append(d)}box.append(k)}
+function say(m,bad){const s=$('st');s.textContent=m;s.className=bad?'err':''}
+async function api(p,b){
+ const r=await fetch(p,b===undefined?{}:{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)});
+ let j={};try{j=await r.json()}catch(e){}
+ if(!r.ok){const e=new Error(j.error||('HTTP '+r.status));e.code=r.status;throw e}
+ return j}
+async function refresh(){const s=await api('/api/state');Object.assign(S,{v:s.version,loaded:s.loaded,diag:s.diagnostics,exp:s.experiment,act:s.active});draw()}
+async function run(label,fn){
+ if(S.busy)return;S.busy=true;sync();say(label+'…');
+ try{say(await fn()||'Done.')}
+ catch(e){say(e.message,1);await refresh().catch(()=>{})}
+ finally{S.busy=false;sync()}}
+function sync(){const b=S.busy,f=id=>$(id).value.trim();
+ $('lb').disabled=$('lf').disabled=b;$('cmp').disabled=b||!S.loaded;
+ $('rel').disabled=b||!(S.exp&&S.exp.gate);
+ $('act').disabled=b||!f('pkg')||!f('pin');$('dea').disabled=b||!S.act;
+ $('prd').disabled=b||!S.act;$('rep').disabled=b||!S.act||!f('trc')}
+function clearFields(){for(const i of['pkg','pin','trc'])$(i).value='';$('dg').textContent='–'}
+function draw(){
+ const d=S.diag,box=$('diag'),ch=$('chart'),e=S.exp,x=$('exp');
+ for(const n of[box,ch,x])n.replaceChildren();$('sha').textContent='';
+ if(d){kv(box,[['train rows',d.train_n],['test rows',d.test_n],['groups',d.groups],['duplicates',d.duplicates]]);
+  const mx=Math.max(1,...d.balance),bars=h('div','bars'),lab=h('div','lab');
+  d.balance.forEach((n,i)=>{const b=h('div');b.style.height=(100*n/mx)+'%';b.title='digit '+i+': '+n;bars.append(b);
+   const l=h('i');l.append(String(i),h('br'),String(n));lab.append(l)});
+  ch.append(h('h3','','Training class balance'),bars,lab);
+  $('sha').textContent='data sha256 '+(typeof d.data_sha256==='string'?d.data_sha256:JSON.stringify(d.data_sha256))}
+ else box.append(h('p','note','No data loaded.'));
+ if(e){kv(x,[['fit rows',e.fit_n],['validation rows',e.val_n],['centroid val',pc(e.validation.centroid)],['k-NN val',pc(e.validation.knn)]]);
+  const p=h('p');p.append('Validation selected ',h('b','',e.selected),'. Final test accuracy of the selected model only: ',h('b','',pc(e.test_accuracy)),'. ',
+   h('span','pill '+(e.gate?'ok':'bad'),e.gate?'Gate passed':'Gate failed'),' Needs ≥70% on validation and on test.');x.append(p)}
+ $('srv').textContent=S.act?'Serving package pin '+S.act.pin:'Not serving. Activate a verified package to enable prediction.';
+ sync()}
+$('lb').onclick=()=>run('Loading bundled data',async()=>{clearFields();await api('/api/load',{mode:'bundled'});await refresh();return 'Bundled pair loaded.'});
+$('lf').onclick=()=>run('Importing files',async()=>{const a=$('ftr').files[0],b=$('fte').files[0];
+ if(!a||!b)throw new Error('Choose both CSV files.');
+ clearFields();await api('/api/load',{mode:'files',train:await a.text(),test:await b.text()});await refresh();return 'Files loaded.'});
+for(const i of['ftr','fte'])$(i).onchange=()=>run('Input changed',async()=>{clearFields();await api('/api/reset',{});await refresh();return 'Input changed: results cleared, serving stopped. Load again.'});
+$('cmp').onclick=()=>run('Comparing models',async()=>{await api('/api/experiment',{version:S.v});await refresh();return 'Comparison complete.'});
+$('rel').onclick=()=>run('Packaging',async()=>{const r=await api('/api/release',{version:S.v});$('pkg').value=r.package;$('pin').value=r.pin;return 'Package built. Export it; keep the pin separately.'});
+function dl(n,t){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([t],{type:'application/octet-stream'}));a.download=n;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
+$('xp').onclick=()=>dl('package.json',$('pkg').value);
+$('xn').onclick=()=>dl('package.pin.txt',$('pin').value.trim()+'\n');
+$('xt').onclick=()=>dl('trace.json',$('trc').value);
+for(const[i,t]of[['ip','pkg'],['in','pin'],['it','trc']])$(i).onchange=async e=>{
+ const f=e.target.files[0];e.target.value='';if(!f)return;
+ if(f.size>1048576)return say('File too large.',1);
+ const s=await f.text();$(t).value=t==='pin'?s.trim():s;sync();say('Imported '+t+'.')};
+for(const i of['pkg','pin','trc'])$(i).oninput=sync;
+$('act').onclick=()=>run('Verifying',async()=>{await api('/api/activate',{package:$('pkg').value,pin:$('pin').value.trim()});await refresh();return 'Package verified against pin and now serving.'});
+$('dea').onclick=()=>run('Deactivating',async()=>{await api('/api/deactivate',{});await refresh();return 'Serving stopped.'});
+const inputs=[];
+for(let n=0;n<64;n++){const i=h('input');i.type='text';i.inputMode='numeric';i.maxLength=2;i.setAttribute('aria-label','pixel '+(n+1));i.oninput=()=>shade(i);inputs.push(i);$('g').append(i)}
+function shade(i){const v=Math.min(16,Math.max(0,+i.value||0));i.style.background='rgba(26,60,180,'+v/16+')';i.style.color=v>7?'#fff':'#14110f'}
+const SM={'0':'0 0 8 14 14 8 0 0|0 6 15 5 5 15 6 0|0 12 10 0 0 10 12 0|0 14 6 0 0 6 14 0|0 14 6 0 0 6 14 0|0 12 10 0 0 10 12 0|0 6 15 5 5 15 6 0|0 0 8 14 14 8 0 0',
+'1':'0 0 0 6 12 0 0 0|0 0 4 14 12 0 0 0|0 0 0 10 12 0 0 0|0 0 0 10 12 0 0 0|0 0 0 10 12 0 0 0|0 0 0 10 12 0 0 0|0 0 0 10 12 0 0 0|0 0 4 14 14 6 0 0',
+'7':'0 12 14 14 14 14 10 0|0 0 0 0 0 12 12 0|0 0 0 0 8 14 4 0|0 0 0 0 14 8 0 0|0 0 0 10 14 0 0 0|0 0 0 14 8 0 0 0|0 0 6 14 2 0 0 0|0 0 10 10 0 0 0 0'};
+function put(s){const v=s?s.replace(/\|/g,' ').split(' '):Array(64).fill('0');inputs.forEach((i,n)=>{i.value=v[n];shade(i)})}
+for(const k of Object.keys(SM)){const b=h('button','','Sample '+k);b.onclick=()=>put(SM[k]);$('smp').append(b)}
+{const b=h('button','','Clear');b.onclick=()=>put('');$('smp').append(b)}
+function pix(){return inputs.map(i=>{const v=i.value.trim();if(!/^\d{1,2}$/.test(v)||+v>16)throw new Error('Pixels must be integers 0–16.');return +v})}
+$('prd').onclick=()=>run('Predicting',async()=>{const p=pix(),r=await api('/api/predict',{activation:S.act.id,pixels:p});
+ $('dg').textContent=r.digit;$('trc').value=JSON.stringify(r.trace,null,1);return 'Server returned digit '+r.digit+'.'});
+$('rep').onclick=()=>run('Replaying',async()=>{const r=await api('/api/replay',{trace:$('trc').value});
+ return 'Replay verified: server recomputed digit '+r.digit+' for pin '+r.pin.slice(0,12)+'…'});
+put(SM['0']);refresh().catch(e=>say(e.message,1));
+</script>
+</body>
+</html>

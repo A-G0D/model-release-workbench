@@ -216,11 +216,13 @@ class OriginalApp:
 
 from analytics import CompareMixin
 
-class App(CompareMixin, Reliability, OriginalApp):
+from custom import CustomMixin
+
+class App(CustomMixin, CompareMixin, Reliability, OriginalApp):
     pass
 
 
-ROUTES = {"/api/" + n: n for n in ("load", "cutoff", "package", "activate", "predict", "export", "replay", "rollback", "compare")}
+ROUTES = {"/api/" + n: n for n in ("load", "cutoff", "package", "activate", "predict", "export", "replay", "rollback", "compare", "custom")}
 
 
 class Handler(BaseHTTPRequestHandler):

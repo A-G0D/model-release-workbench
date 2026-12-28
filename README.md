@@ -1,3 +1,7 @@
+## [Custom CSV model](CUSTOM.md)
+
+[Try the 210-row UCI Seeds workflow](SEEDS.md). Custom models have their own in-memory activation and rollback slots.
+
 # Model Comparison: Quick Start
 
 1. Select a v2 dataset and click **Load and evaluate**. The comparison uses **A** (shrunk centroid) and **B** (diagonal Gaussian).

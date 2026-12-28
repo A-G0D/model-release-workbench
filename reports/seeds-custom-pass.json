@@ -1,0 +1,167 @@
+{
+  "selected": "shrunk_centroid",
+  "temperatures": {
+    "shrunk_centroid": 2.0,
+    "diag_gaussian": 0.25
+  },
+  "accuracy": {
+    "validation": {
+      "shrunk_centroid": 0.9090909090909091,
+      "diag_gaussian": 0.8787878787878788,
+      "baseline": 0.3333333333333333
+    },
+    "test": {
+      "shrunk_centroid": 0.8571428571428571,
+      "diag_gaussian": 0.9047619047619048,
+      "baseline": 0.3333333333333333
+    }
+  },
+  "delta": 0.047619047619047616,
+  "ci": [
+    0.0,
+    0.11904761904761904
+  ],
+  "test_groups": 42,
+  "repeats": [
+    {
+      "shrunk_centroid": 0.9090909090909091,
+      "diag_gaussian": 0.8787878787878788
+    },
+    {
+      "shrunk_centroid": 0.8787878787878788,
+      "diag_gaussian": 0.8484848484848485
+    },
+    {
+      "shrunk_centroid": 0.9393939393939394,
+      "diag_gaussian": 0.9393939393939394
+    },
+    {
+      "shrunk_centroid": 0.8787878787878788,
+      "diag_gaussian": 0.9090909090909091
+    },
+    {
+      "shrunk_centroid": 0.9393939393939394,
+      "diag_gaussian": 0.9393939393939394
+    }
+  ],
+  "calibration": {
+    "shrunk_centroid": {
+      "temperature": 2.0,
+      "nll_before": 0.5276847783034034,
+      "nll_after": 0.3287396445865052,
+      "brier_before": 0.2290405199539659,
+      "brier_after": 0.19125964833867998,
+      "confident_errors": 1
+    },
+    "diag_gaussian": {
+      "temperature": 0.25,
+      "nll_before": 0.36585018021354837,
+      "nll_after": 1.1191153160734704,
+      "brier_before": 0.15228710264719664,
+      "brier_after": 0.18668191661274872,
+      "confident_errors": 4
+    }
+  },
+  "curve": [
+    {
+      "threshold": 0.0,
+      "coverage": 1.0,
+      "risk": 0.1428571428571429
+    },
+    {
+      "threshold": 0.1,
+      "coverage": 1.0,
+      "risk": 0.1428571428571429
+    },
+    {
+      "threshold": 0.2,
+      "coverage": 1.0,
+      "risk": 0.1428571428571429
+    },
+    {
+      "threshold": 0.3,
+      "coverage": 1.0,
+      "risk": 0.1428571428571429
+    },
+    {
+      "threshold": 0.4,
+      "coverage": 1.0,
+      "risk": 0.1428571428571429
+    },
+    {
+      "threshold": 0.5,
+      "coverage": 1.0,
+      "risk": 0.1428571428571429
+    },
+    {
+      "threshold": 0.6,
+      "coverage": 0.9761904761904762,
+      "risk": 0.14634146341463417
+    },
+    {
+      "threshold": 0.65,
+      "coverage": 0.9523809523809523,
+      "risk": 0.125
+    },
+    {
+      "threshold": 0.7,
+      "coverage": 0.9047619047619048,
+      "risk": 0.07894736842105265
+    },
+    {
+      "threshold": 0.8,
+      "coverage": 0.8571428571428571,
+      "risk": 0.05555555555555558
+    },
+    {
+      "threshold": 0.9,
+      "coverage": 0.7380952380952381,
+      "risk": 0.032258064516129004
+    },
+    {
+      "threshold": 1.0,
+      "coverage": 0.0,
+      "risk": null
+    }
+  ],
+  "operational": {
+    "cutoff": 0.65,
+    "coverage": 0.9523809523809523,
+    "accuracy": 0.875
+  },
+  "subgroups": [
+    {
+      "label": 1,
+      "n": 14,
+      "groups": 14,
+      "accuracy": 0.7857142857142857,
+      "coverage": 0.9285714285714286,
+      "accepted_accuracy": 0.8461538461538461,
+      "warning": true
+    },
+    {
+      "label": 2,
+      "n": 14,
+      "groups": 14,
+      "accuracy": 0.9285714285714286,
+      "coverage": 1.0,
+      "accepted_accuracy": 0.9285714285714286,
+      "warning": true
+    },
+    {
+      "label": 3,
+      "n": 14,
+      "groups": 14,
+      "accuracy": 0.8571428571428571,
+      "coverage": 0.9285714285714286,
+      "accepted_accuracy": 0.8461538461538461,
+      "warning": true
+    }
+  ],
+  "confident_errors": 1,
+  "gate": true,
+  "reasons": [],
+  "warnings": [
+    "low-support subgroups (n<20 or <10 groups): [1, 2, 3]"
+  ]
+}

@@ -1,0 +1,191 @@
+<!doctype html>
+<!-- MIT License. Copyright (c) 2026 Project contributors. Authored by Claude Code. -->
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Release Workbench</title>
+<style nonce="__NONCE__">
+:root{--ink:#14202b;--mute:#52606d;--teal:#0f766e;--tint:#e6f4f2;--line:#d6dde3;--bad:#9b2c2c}
+*{box-sizing:border-box}
+body{margin:0;background:#fff;color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:980px;margin:0 auto;padding:24px 16px 64px}
+h1{font:600 1.7rem/1.2 Georgia,serif;margin:0 0 4px}
+h2{font-size:1.05rem;margin:0 0 12px;color:var(--teal)}
+p.sub{margin:0 0 20px;color:var(--mute)}
+section{border:1px solid var(--line);border-radius:10px;padding:16px;margin:0 0 16px}
+.row{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin:8px 0}
+label{font-size:.9rem;color:var(--mute)}
+select,input,button{font:inherit;min-height:40px;padding:6px 10px;border:1px solid #9aa7b2;border-radius:6px;background:#fff;color:var(--ink)}
+input[type=radio],input[type=checkbox]{min-height:0}
+button{background:var(--teal);border-color:var(--teal);color:#fff;cursor:pointer}
+button.alt{background:#fff;color:var(--teal)}
+button:disabled{opacity:.45;cursor:not-allowed}
+:focus-visible{outline:3px solid #5eead4;outline-offset:2px}
+#status{min-height:1.5em;padding:8px 12px;background:var(--tint);border-radius:6px;margin-bottom:16px}
+#status.bad{background:#fbeaea;color:var(--bad)}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px}
+.bar{display:grid;grid-template-columns:110px 1fr 64px;gap:8px;align-items:center;font-size:.9rem;margin:4px 0}
+.bar div.t{background:var(--tint);border-radius:4px;height:14px}
+.bar div.f{background:var(--teal);height:14px;border-radius:4px;width:0}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:2px 14px;font-size:.95rem}
+.kv b{font-weight:600}
+.pill{display:inline-block;padding:2px 12px;border-radius:99px;font-weight:600}
+.ok{background:var(--tint);color:var(--teal)}.no{background:#fbeaea;color:var(--bad)}
+code{font:.85rem ui-monospace,Menlo,monospace;word-break:break-all}
+#grid{display:grid;gap:6px;margin:8px 0}
+#grid input{width:100%;min-width:0;padding:4px 6px;text-align:right}
+#grid.f64{grid-template-columns:repeat(8,1fr)}
+#grid.f13{grid-template-columns:repeat(auto-fit,minmax(90px,1fr))}
+#answer{font:600 1.4rem Georgia,serif;margin:8px 0}
+[hidden]{display:none!important}
+@media(max-width:560px){#grid.f64{grid-template-columns:repeat(4,1fr)}.bar{grid-template-columns:80px 1fr 56px}}
+</style></head><body><main>
+<h1>Release Workbench</h1>
+<p class="sub">Offline, local-only model evaluation, release, and verified prediction.</p>
+<div id="status" role="status" aria-live="polite">Starting…</div>
+
+<section><h2>1. Experiment</h2>
+<div class="row"><label for="schema">Schema</label>
+<select id="schema"><option>digits-v2</option><option>wine-v2</option></select>
+<label><input type="radio" name="src" value="bundled" checked> Bundled</label>
+<label><input type="radio" name="src" value="local"> Local CSV</label></div>
+<div class="row" id="files" hidden>
+<label>Data <input type="file" id="fdata" accept=".csv,.data,.txt"></label>
+<label id="holdlab">Test <input type="file" id="fhold" accept=".csv,.txt"></label></div>
+<div class="row"><label for="cut">Cutoff</label>
+<input type="range" id="cutr" min="0" max="1" step="0.01" value="0.65" aria-label="Cutoff slider">
+<input type="number" id="cut" min="0" max="1" step="0.01" value="0.65" style="width:90px">
+<button id="apply" class="alt" disabled>Apply cutoff</button>
+<button id="refuse" class="alt" disabled>Refusal demo (1.0)</button></div>
+<button id="load">Load and evaluate</button></section>
+
+<section id="res" hidden><h2>2. Results</h2>
+<div class="cols"><div><b>Class balance</b><div id="bal"></div></div>
+<div><b>Validation accuracy</b><div id="val"></div></div></div>
+<div class="kv" style="margin-top:12px">
+<span>Data SHA-256</span><code id="hash"></code><span>Rows</span><b id="counts"></b>
+<span>Selected</span><b id="sel"></b><span>Temperature</span><b id="temp"></b>
+<span>Held-out accuracy</span><b id="tacc"></b><span>Accepted accuracy</span><b id="aacc"></b>
+<span>Coverage</span><b id="cov"></b><span>Cutoff</span><b id="rcut"></b></div>
+<div class="row"><span id="gate" class="pill"></span></div><ul id="reasons"></ul></section>
+
+<section><h2>3. Release and activation</h2>
+<div class="row"><button id="pack" disabled>Package release</button>
+<button id="dm" class="alt" disabled>Download model</button>
+<button id="dp" class="alt" disabled>Download provenance</button>
+<button id="dn" class="alt" disabled>Download pin</button></div>
+<div>Pin: <code id="pinv">none</code></div>
+<div class="row"><button id="actrel" disabled>Activate packaged release</button></div>
+<div class="row"><label>Model <input type="file" id="um"></label>
+<label>Provenance <input type="file" id="up"></label>
+<label>Pin <input type="file" id="un"></label></div>
+<div class="row"><label><input type="checkbox" id="indep"> Independent (skip loaded-data match; pin still verified)</label>
+<button id="actup">Activate uploaded</button></div>
+<div id="act"><b>No active model.</b></div></section>
+
+<section><h2>4. Predict</h2>
+<div class="row" id="samples"></div><div id="grid"></div>
+<div class="row"><button id="pred" disabled>Predict</button></div>
+<div id="answer"></div>
+<div class="row"><button id="exp" class="alt" disabled>Export trace</button>
+<button id="rep" class="alt" disabled>Replay live trace</button>
+<label>Trace file <input type="file" id="tf" accept=".json"></label>
+<button id="repf" class="alt" disabled>Replay file</button><span id="tn"></span></div></section>
+</main>
+<script nonce="__NONCE__">
+"use strict";
+const $=id=>document.getElementById(id);
+let token="",S=null,info={},pack=null,gridKey="";
+const pct=v=>v==null?"n/a":(100*v).toFixed(1)+"%";
+const say=(m,bad)=>{const s=$("status");s.textContent=m;s.className=bad?"bad":""};
+async function call(path,body){
+  const opt=body===undefined?{}:{method:"POST",headers:{"Content-Type":"application/json","X-Workbench-Token":token},body:JSON.stringify(body)};
+  const r=await fetch(path,opt);let j;
+  try{j=await r.json()}catch(e){j={error:"bad response"}}
+  if(j.state){S=j.state;render()}
+  if(!r.ok){const e=new Error(j.error||"request failed");e.stale=r.status===409;throw e}
+  return j}
+const act=f=>async()=>{try{await f()}catch(e){say(e.message,true)}};
+const save=(name,text)=>{const a=document.createElement("a"),u=URL.createObjectURL(new Blob([text],{type:"application/json"}));
+  a.href=u;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)};
+const row=(l,v)=>{const d=document.createElement("div");d.className="bar";
+  const a=document.createElement("span"),t=document.createElement("div"),f=document.createElement("div"),n=document.createElement("span");
+  a.textContent=l;t.className="t";f.className="f";t.appendChild(f);n.textContent=v.text;f.style.width=(100*v.frac).toFixed(1)+"%";
+  d.append(a,t,n);return d};
+function bars(el,pairs,max,fmt){el.textContent="";
+  for(const[k,v]of pairs)el.appendChild(row(k,{frac:max?v/max:0,text:fmt(v)}))}
+function render(){
+  const e=S.experiment,a=S.active;
+  $("res").hidden=!e;$("apply").disabled=$("refuse").disabled=!e;
+  if(e){const r=e.result,c=r.counts;
+    bars($("bal"),Object.entries(r.balance),Math.max(1,...Object.values(r.balance)),String);
+    bars($("val"),Object.entries(r.validation),1,pct);
+    $("hash").textContent=r.data_sha256;
+    $("counts").textContent=`fit ${c.fit} · val ${c.validation} · cal ${c.calibration} · test ${c.test} · groups ${r.groups}`;
+    $("sel").textContent=r.selected;$("temp").textContent=Number(r.temperature).toFixed(3);
+    $("tacc").textContent=pct(r.test_accuracy);$("aacc").textContent=pct(r.accepted_accuracy);
+    $("cov").textContent=pct(r.coverage);$("rcut").textContent=r.cutoff;
+    const g=$("gate");g.textContent=r.gate?"Gate passed":"Gate refused";g.className="pill "+(r.gate?"ok":"no");
+    $("reasons").textContent="";for(const t of r.reasons){const li=document.createElement("li");li.textContent=t;$("reasons").appendChild(li)}}
+  $("pack").disabled=!(e&&e.result.gate);
+  $("actrel").disabled=!S.packaged;
+  for(const k of["dm","dp","dn"])$(k).disabled=!pack;
+  $("pinv").textContent=pack?pack.pin:"none";
+  $("act").textContent="";const b=document.createElement("b");
+  b.textContent=a?`Active: ${a.schema} · pin ${a.pin.slice(0,12)}… · data ${a.data_sha256?a.data_sha256.slice(0,12)+"…":"unknown"}`:"No active model.";
+  $("act").appendChild(b);
+  $("pred").disabled=$("exp").disabled=$("rep").disabled=!a;$("repf").disabled=!a;
+  $("tn").textContent=a?`${S.trace} traced`:"";
+  grid();}
+const DEF={"digits-v2":[{label:0,x:Array(64).fill(0)}],
+ "wine-v2":[{label:1,x:[14.23,1.71,2.43,15.6,127,2.8,3.06,0.28,2.29,5.64,1.04,3.92,1065]}]};
+function fill(x){[...$("grid").children].forEach((i,k)=>i.value=String(x[k]))}
+function grid(){
+  const a=S.active,g=$("grid"),key=a?a.schema+a.pin:"";
+  if(key===gridKey)return;gridKey=key;g.textContent="";$("samples").textContent="";$("answer").textContent="";
+  if(!a)return;g.className="f"+a.features;
+  for(let i=0;i<a.features;i++){const n=document.createElement("input");n.value="0";n.inputMode="decimal";n.setAttribute("aria-label","feature "+(i+1));g.appendChild(n)}
+  const e=S.experiment,list=(e&&e.schema===a.schema&&e.samples.length)?e.samples:DEF[a.schema];
+  for(const s of list){const b=document.createElement("button");b.className="alt";b.textContent="Sample: class "+s.label;
+    b.onclick=()=>fill(s.x);$("samples").appendChild(b)}
+  fill(list[0].x);}
+async function load(){
+  const schema=$("schema").value,src=document.querySelector("input[name=src]:checked").value;
+  const b={schema,source:src,cutoff:Number($("cut").value)};
+  if(src==="local"){const f=$("fdata").files[0];if(!f)throw new Error("Choose a data file.");b.data=await f.text();
+    if(info[schema].holdout){const h=$("fhold").files[0];if(!h)throw new Error("Choose the test file.");b.holdout=await h.text()}}
+  await call("/api/load",b);pack=null;render();say("Loaded and evaluated.")}
+async function setCut(v){$("cut").value=$("cutr").value=v;
+  await call("/api/cutoff",{version:S.version,cutoff:Number(v)});pack=null;render();say("Re-evaluated at cutoff "+v+".")}
+async function activate(b){await call("/api/activate",Object.assign({version:S.version},b));say("Model verified and activated.")}
+async function actUp(){const f=[$("um"),$("up"),$("un")].map(i=>i.files[0]);
+  if(f.some(x=>!x))throw new Error("Choose model, provenance and pin files.");
+  const [model,provenance,pin]=await Promise.all(f.map(x=>x.text()));
+  await activate({source:"upload",schema:$("schema").value,model,provenance,pin,independent:$("indep").checked})}
+async function predict(){
+  const x=[...$("grid").children].map(i=>i.value.trim()===""?NaN:Number(i.value));
+  if(x.some(v=>!Number.isFinite(v)))throw new Error("Every feature needs a finite number.");
+  const r=(await call("/api/predict",{version:S.version,x})).result;
+  $("answer").textContent=r.abstain?`Abstained (confidence ${r.confidence.toFixed(3)})`:`Digit/class ${r.label} (confidence ${r.confidence.toFixed(3)})`;}
+async function replay(t){const j=await call("/api/replay",t?{version:S.version,trace:t}:{version:S.version});const r=j.replay;
+  say(r.ok?`Replay recomputed ${r.checked} entries: all match.`:`Replay mismatch at entries ${r.mismatched.join(", ")} of ${r.checked}.`,!r.ok)}
+function sync(){const s=info[$("schema").value];if(!s)return;
+  const loc=document.querySelector("input[name=src]:checked").value==="local";
+  $("files").hidden=!loc;$("holdlab").hidden=!s.holdout;
+  document.querySelector("input[value=bundled]").disabled=!s.bundled;
+  if(!s.bundled&&!loc)document.querySelector("input[value=local]").checked=true,sync()}
+$("schema").onchange=sync;
+for(const r of document.querySelectorAll("input[name=src]"))r.onchange=sync;
+$("cutr").oninput=()=>$("cut").value=$("cutr").value;$("cut").oninput=()=>$("cutr").value=$("cut").value;
+$("load").onclick=act(load);
+$("apply").onclick=act(()=>setCut($("cut").value));$("refuse").onclick=act(()=>setCut(1));
+$("pack").onclick=act(async()=>{const j=await call("/api/package",{version:S.version});pack=j;render();say("Packaged. Download each file separately.")});
+$("dm").onclick=()=>save("model.json",pack.model);$("dp").onclick=()=>save("provenance.json",pack.provenance);$("dn").onclick=()=>save("model.pin",pack.pin);
+$("actrel").onclick=act(()=>activate({source:"release"}));$("actup").onclick=act(actUp);
+$("pred").onclick=act(predict);
+$("exp").onclick=act(async()=>{const j=await call("/api/export",{version:S.version});save("trace.json",JSON.stringify(j.trace,null,1));say("Trace exported (separate from model files).")});
+$("rep").onclick=act(()=>replay(null));
+$("repf").onclick=act(async()=>{const f=$("tf").files[0];if(!f)throw new Error("Choose a trace file.");
+  let t;try{t=JSON.parse(await f.text())}catch(e){throw new Error("Trace is not valid JSON.")}await replay(t)});
+(async()=>{try{const j=await call("/api/session");token=j.token;info=j.schemas;sync();say("Ready. Load data to begin.")}
+  catch(e){say("Cannot reach the workbench: "+e.message,true)}})();
+</script></body></html>

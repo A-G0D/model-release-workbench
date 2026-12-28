@@ -1,3 +1,25 @@
+## Quick start (v2)
+
+```sh
+python3 workbench.py --port 8765
+# open http://127.0.0.1:8765/
+python3 -m unittest discover -v
+```
+
+Place the inputs in the project root: UCI digits `train.csv` and `test.csv`, and `wine.data`.
+
+See [GUIDE.md](GUIDE.md) and [PIPELINE.md](PIPELINE.md) for details.
+
+### v1 vs v2
+
+- **v1 (legacy):** `python3 app.py` runs the old app, and its output **includes raw rows**.
+- **v2:** releases are **aggregate-only**. Provenance is kept in a separate document, and pins must come from a trusted source.
+
+### Notes
+
+- **Trace exports can contain raw inference features.** Treat them as sensitive.
+- The source citation describes the reference schema only. It is **not** a license for your custom data.
+
 # Digit release workbench
 
 Local-first browser workbench for the Optdigits release workflow: load data, inspect, compare centroid vs k-NN, gate, package, verify, serve, predict, trace and replay. Python 3.12 standard library only; no external assets, no network use.

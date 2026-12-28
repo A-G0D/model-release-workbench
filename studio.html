@@ -38,6 +38,19 @@ code{font:.85rem ui-monospace,Menlo,monospace;word-break:break-all}
 #answer{font:600 1.4rem Georgia,serif;margin:8px 0}
 [hidden]{display:none!important}
 @media(max-width:560px){#grid.f64{grid-template-columns:repeat(4,1fr)}.bar{grid-template-columns:80px 1fr 56px}}
+#rl-panel,#rl-panel *,#rl-panel *::before,#rl-panel *::after{box-sizing:border-box}
+#rl-panel{width:100%;max-width:100%;margin:0 auto;padding:1rem;overflow-wrap:anywhere;word-wrap:break-word}
+#rl-panel fieldset{min-inline-size:0;max-width:100%;margin:0 0 .75rem;padding:.75rem;border:1px solid #ccc}
+#rl-panel legend{max-width:100%;padding:0 .25rem;overflow-wrap:anywhere}
+#rl-panel label,#rl-panel p,#rl-panel li,#rl-panel code,#rl-panel output{max-width:100%;overflow-wrap:anywhere;white-space:normal}
+#rl-panel pre{max-width:100%;white-space:pre-wrap;overflow-wrap:anywhere}
+#rl-panel input,#rl-panel select,#rl-panel textarea,#rl-panel button{max-width:100%;font:inherit}
+#rl-panel input:not([type=checkbox]):not([type=radio]),#rl-panel select,#rl-panel textarea{display:block;width:100%;min-width:0}
+#rl-panel input[type=file]{height:auto;white-space:normal;overflow:visible}
+#rl-panel textarea{min-height:6rem;height:auto;resize:vertical;overflow:auto}
+#rl-panel .actions{display:flex;flex-wrap:wrap;gap:.5rem}
+#rl-panel .actions>*{min-width:0}
+@media (max-width:480px){#rl-panel{padding:.5rem}#rl-panel .actions>*{flex:1 1 100%}}
 </style></head><body><main>
 <h1>Release Workbench</h1>
 <p class="sub">Offline, local-only model evaluation, release, and verified prediction.</p>
@@ -79,6 +92,7 @@ code{font:.85rem ui-monospace,Menlo,monospace;word-break:break-all}
 <label>Provenance <input type="file" id="up"></label>
 <label>Pin <input type="file" id="un"></label></div>
 <div class="row"><label><input type="checkbox" id="indep"> Independent (skip loaded-data match; pin still verified)</label>
+<label>Manifest (optional) <input type="file" id="mf"></label>
 <button id="actup">Activate uploaded</button></div>
 <div id="act"><b>No active model.</b></div></section>
 
@@ -86,10 +100,31 @@ code{font:.85rem ui-monospace,Menlo,monospace;word-break:break-all}
 <div class="row" id="samples"></div><div id="grid"></div>
 <div class="row"><button id="pred" disabled>Predict</button></div>
 <div id="answer"></div>
-<div class="row"><button id="exp" class="alt" disabled>Export trace</button>
+<div class="row"><button id="exp" class="alt" disabled>Export redacted trace</button>
 <button id="rep" class="alt" disabled>Replay live trace</button>
 <label>Trace file <input type="file" id="tf" accept=".json"></label>
 <button id="repf" class="alt" disabled>Replay file</button><span id="tn"></span></div></section>
+<section id="rl-panel" aria-label="Reliability controls">
+  <h3>Reliability</h3>
+  <p id="rl-status" role="status"></p>
+  <div>
+    <button type="button" id="rl-rollback" disabled>Roll back to <code id="rl-rbpin">none</code></button>
+    <button type="button" id="rl-manifest" disabled>Download manifest</button>
+  </div>
+  <fieldset>
+    <legend>Raw export (contains feature values)</legend>
+    <label><input type="checkbox" id="rl-raw-ok"> I understand this file holds raw inputs and must stay on this machine</label>
+    <button type="button" id="rl-raw" disabled>Export raw (one-shot)</button>
+  </fieldset>
+  <fieldset>
+    <legend>Replay redacted trace</legend>
+    <label>Trace file <input type="file" id="rl-trace-file" accept=".json,application/json"></label>
+    <label>Local inputs JSON (optional list of x arrays)
+      <textarea id="rl-inputs" rows="3" spellcheck="false" autocomplete="off"></textarea></label>
+    <button type="button" id="rl-replay" disabled>Replay</button>
+    <output id="rl-result"></output>
+  </fieldset>
+</section>
 </main>
 <script nonce="__NONCE__">
 "use strict";
@@ -157,10 +192,16 @@ async function load(){
 async function setCut(v){$("cut").value=$("cutr").value=v;
   await call("/api/cutoff",{version:S.version,cutoff:Number(v)});pack=null;render();say("Re-evaluated at cutoff "+v+".")}
 async function activate(b){await call("/api/activate",Object.assign({version:S.version},b));say("Model verified and activated.")}
-async function actUp(){const f=[$("um"),$("up"),$("un")].map(i=>i.files[0]);
-  if(f.some(x=>!x))throw new Error("Choose model, provenance and pin files.");
-  const [model,provenance,pin]=await Promise.all(f.map(x=>x.text()));
-  await activate({source:"upload",schema:$("schema").value,model,provenance,pin,independent:$("indep").checked})}
+async function actUp(){
+  const rd=async(id,max,nm,req)=>{const f=$(id).files[0];if(!f){if(req)throw new Error(nm+" file required");return undefined}if(f.size>max)throw new Error(nm+" file exceeds "+max+" bytes");return await f.text()};
+  const model=await rd("um",131072,"model",true);
+  const provenance=await rd("up",32768,"provenance",true);
+  const pin=await rd("un",256,"pin",true);
+  const mt=await rd("mf",2048,"manifest",false);
+  if(model.includes("digit-release-v1")||$("schema").value.includes("digit-release-v1"))throw new Error("Uploaded legacy digit-release-v1 model is incompatible: it has no normalization calibration. Retrain locally.");
+  const manifest=mt===undefined?undefined:JSON.parse(mt);
+  await activate({source:"upload",schema:$("schema").value,model,provenance,pin,independent:$("indep").checked,manifest});
+}
 async function predict(){
   const x=[...$("grid").children].map(i=>i.value.trim()===""?NaN:Number(i.value));
   if(x.some(v=>!Number.isFinite(v)))throw new Error("Every feature needs a finite number.");
@@ -188,4 +229,99 @@ $("repf").onclick=act(async()=>{const f=$("tf").files[0];if(!f)throw new Error("
   let t;try{t=JSON.parse(await f.text())}catch(e){throw new Error("Trace is not valid JSON.")}await replay(t)});
 (async()=>{try{const j=await call("/api/session");token=j.token;info=j.schemas;sync();say("Ready. Load data to begin.")}
   catch(e){say("Cannot reach the workbench: "+e.message,true)}})();
+/* MIT License - Copyright (c) 2026 Project contributors */
+var rlSeen = null;
+
+function rlOff(id, off) {
+  var e = $(id);
+  if (e) e.disabled = !!off;
+}
+
+function syncSafety() {
+  var a = S && S.active, pin = a ? a.pin : null;
+  var key = S ? S.version + ':' + pin : null;
+  if (key !== rlSeen) { // state changed: drop stale consent and results
+    rlSeen = key;
+    if ($('rl-raw-ok')) $('rl-raw-ok').checked = false;
+    if ($('rl-result')) $('rl-result').textContent = '';
+  }
+  var rb = S && S.rollback_pin;
+  if ($('rl-rbpin')) $('rl-rbpin').textContent = rb ? String(rb).slice(0, 12) + '\u2026' : 'none';
+  rlOff('rl-rollback', !rb);
+  rlOff('rl-manifest', !(pack && pack.manifest && pin && pack.manifest.pin === pin));
+  rlOff('rl-raw', !(pin && $('rl-raw-ok') && $('rl-raw-ok').checked));
+  var f = $('rl-trace-file');
+  rlOff('rl-replay', !(pin && f && f.files && f.files.length));
+}
+
+(function () {
+  if (typeof render === 'function' && !render.rlWrapped) { // ensure render calls syncSafety
+    var base = render;
+    render = function () {
+      var r = base.apply(this, arguments);
+      try { syncSafety(); } catch (e) {}
+      return r;
+    };
+    render.rlWrapped = true;
+  }
+
+  $('rl-rollback').onclick = act(async function () {
+    if (!S.rollback_pin) return say('No prior deployment to roll back to');
+    await call('/api/rollback', {version: S.version});
+    say('Rolled back; traces cleared');
+  });
+
+  $('rl-manifest').onclick = act(async function () {
+    if (!(pack && pack.manifest && S.active && pack.manifest.pin === S.active.pin)) {
+      return say('Package the active deployment first');
+    }
+    save('manifest.json', JSON.stringify(pack.manifest, null, 2));
+    say('Manifest saved');
+  });
+
+  $('rl-raw-ok').onchange = syncSafety;
+  $('rl-trace-file').onchange = syncSafety;
+
+  $('rl-raw').onclick = act(async function () {
+    var c = $('rl-raw-ok');
+    if (!c.checked) return say('Confirm local-only raw export first');
+    c.checked = false; // one-shot consent
+    syncSafety();
+    var r = await call('/api/export', {version: S.version, raw: true, local_only: true});
+    save('trace-raw-LOCAL-ONLY.json', JSON.stringify(r.trace));
+    say('Raw trace saved locally; do not share it');
+  });
+
+  $('rl-replay').onclick = act(async function () {
+    var f = $('rl-trace-file').files[0];
+    if (!f) return say('Choose a trace file');
+    if (f.size > 2 * 1024 * 1024) return say('Trace file too large');
+    var trace = JSON.parse(await f.text());
+    if (!trace || trace.mode !== 'redacted') return say('Only redacted traces are replayed here');
+    var body = {version: S.version, trace: trace};
+    var txt = $('rl-inputs').value.trim();
+    if (txt) {
+      body.inputs = checkFiles();
+      if (!Array.isArray(body.inputs)) return say('Inputs must be a JSON list');
+    }
+    var r = (await call('/api/replay', body)).replay;
+    $('rl-inputs').value = '';
+    $('rl-result').textContent = 'checked ' + r.checked + ', ' + (r.ok ? 'ok' : 'MISMATCH at ' + JSON.stringify(r.mismatched));
+    say(r.ok ? 'Replay matched' : 'Replay found mismatches');
+  });
+
+  syncSafety();
+})();
+function checkFiles() {
+  const el = document.getElementById("rl-inputs");
+  const raw = el ? (el.value !== undefined ? el.value : el.textContent) : "";
+  if (new TextEncoder().encode(raw).length > 256000) {
+    throw new Error("input too large (max 256000 bytes)");
+  }
+  const data = JSON.parse(raw);
+  if (!Array.isArray(data)) {
+    throw new Error("input must be a JSON array");
+  }
+  return data;
+}
 </script></body></html>

@@ -27,9 +27,19 @@ Python 3.12, standard library plus `pipeline` only. v1 is retained separately.
 
 ## Privacy and limits
 
+## Limits
+
+- **Raw input is local-only.** Raw inputs live in volatile session memory, a rolling window of the last 64 entries. They are never persisted and are lost on restart.
+- **Exports are redacted by default.** Raw inputs are included only when explicitly requested.
+- **Hashes are not authentication.** Commit hashes detect accidental change or mismatch. They do not prove who produced a trace.
+- **Cross-session verification proves less.** Recomputing a trace from another session with resupplied inputs shows the results are consistent with those inputs. It does not prove the inputs are the originals.
+- **`digit-release-v1` is incompatible.** It has no normalization calibration, so activation fails with an explicit error. The original artifact is untouched. Retrain locally.
+- **Rollback.** Rollback restores the previous distinct verified artifact.
+- **No automatic migration.** Legacy artifacts are never converted or re-labelled.
+
 - Nothing leaves your machine: no network calls, no telemetry. Data lives in server memory only and vanishes on exit; files are written only by your browser downloads.
-- The trace holds the feature values you entered; treat exports accordingly.
-- One shared state per server process, no authentication beyond loopback and the token; do not expose the port. Trace limit is 200 entries.
+- Live traces retain features in memory. Default exports omit them.
+- One shared state per server process, no authentication beyond loopback and the token; do not expose the port. Trace limit is 64 entries.
 - The workbench measures and verifies; it does not certify real-world fitness. Small public datasets give noisy estimates.
 
 ## Data credit

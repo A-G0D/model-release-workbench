@@ -1,3 +1,14 @@
+## Release safety quick reference
+
+- **Trace export** is redacted by default. Raw export is explicit, local only; keep it outside any sync folder.
+- **Live inputs** (64) are volatile and never persisted.
+- **Live replay** is available for the current session only.
+- **Model/provenance pin** must be obtained independently, through a separate trusted channel (not from the same page, download or message as the artifact). Trust comes from the external pin, never from the bundle itself.
+- **Manifest** is optional; when supplied it is verified against the pin.
+- **Manual rollback** is limited to the previous distinct verified release in the current session.
+- **Errors:** stale version returns `409`; invalid domain or no deployment returns `422`.
+- **v1 releases** refuse migration: they embed data, lack transforms and use unsupported model families. A trusted local retrain is required; v1 is never converted automatically.
+
 ## Quick start (v2)
 
 ```sh

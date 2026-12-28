@@ -1,3 +1,30 @@
+# Model Comparison: Quick Start
+
+1. Select a v2 dataset and click **Load and evaluate**. The comparison uses **A** (shrunk centroid) and **B** (diagonal Gaussian).
+2. Click **Run comparison**. The app scores both models on the same holdout items.
+3. Read the result: `delta` is accuracy of B minus A (positive favors B), with a paired 95% percentile interval.
+
+## How the interval works
+
+- It is a **whole-group bootstrap**: groups are resampled with replacement, never individual items, so correlated items stay together.
+- At least two groups are required; a single group raises `ValueError`.
+- With 2–9 groups the report uses full bounds of [-1, 1]. See [method](ANALYSIS.md) and [fixture reports](reports/).
+- Swapping A and B negates `delta` and the interval.
+
+## Release gate
+
+The existing release gate is **not altered**. The comparison is informational and does not change pass/fail logic or thresholds.
+
+## Holdout reuse risks
+
+- Repeated comparisons on the same holdout leak information into model choices and make intervals optimistic.
+- Picking the best of many comparisons inflates apparent gains; treat the interval as valid only for a pre-chosen pair.
+- Refresh or rotate the holdout when you iterate heavily.
+
+## Privacy
+
+No writer IDs are collected, stored, or shown. Groups are opaque identifiers supplied by the caller.
+
 ## Release safety quick reference
 
 - **Trace export** is redacted by default. Raw export is explicit, local only; keep it outside any sync folder.

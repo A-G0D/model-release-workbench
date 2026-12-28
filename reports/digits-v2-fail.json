@@ -1,0 +1,228 @@
+{
+  "selected": "shrunk_centroid",
+  "temperatures": {
+    "shrunk_centroid": 4,
+    "diag_gaussian": 8
+  },
+  "accuracy": {
+    "validation": {
+      "shrunk_centroid": 0.9,
+      "diag_gaussian": 0.8833333333333333,
+      "baseline": 0.1
+    },
+    "test": {
+      "shrunk_centroid": 0.84,
+      "diag_gaussian": 0.81,
+      "baseline": 0.1
+    }
+  },
+  "delta": -0.03,
+  "ci": [
+    -0.09,
+    0.03
+  ],
+  "test_groups": 100,
+  "repeats": [
+    {
+      "shrunk_centroid": 0.95,
+      "diag_gaussian": 0.9333333333333333
+    },
+    {
+      "shrunk_centroid": 0.95,
+      "diag_gaussian": 0.9166666666666666
+    },
+    {
+      "shrunk_centroid": 0.9,
+      "diag_gaussian": 0.9333333333333333
+    },
+    {
+      "shrunk_centroid": 0.9,
+      "diag_gaussian": 0.8333333333333334
+    },
+    {
+      "shrunk_centroid": 0.9333333333333333,
+      "diag_gaussian": 0.9
+    }
+  ],
+  "calibration": {
+    "shrunk_centroid": {
+      "temperature": 4,
+      "nll_before": 1.9737064174410408,
+      "nll_after": 0.7151296232629847,
+      "brier_before": 0.29164155417809995,
+      "brier_after": 0.24506471864371882,
+      "confident_errors": 4
+    },
+    "diag_gaussian": {
+      "temperature": 8,
+      "nll_before": 3.2660331775260283,
+      "nll_after": 1.3104050346497615,
+      "brier_before": 0.33080328869893416,
+      "brier_after": 0.30076779616590044,
+      "confident_errors": 6
+    }
+  },
+  "curve": [
+    {
+      "threshold": 0,
+      "coverage": 1,
+      "risk": 0.16000000000000003
+    },
+    {
+      "threshold": 0.1,
+      "coverage": 1,
+      "risk": 0.16000000000000003
+    },
+    {
+      "threshold": 0.2,
+      "coverage": 1,
+      "risk": 0.16000000000000003
+    },
+    {
+      "threshold": 0.3,
+      "coverage": 1,
+      "risk": 0.16000000000000003
+    },
+    {
+      "threshold": 0.4,
+      "coverage": 0.99,
+      "risk": 0.1515151515151515
+    },
+    {
+      "threshold": 0.5,
+      "coverage": 0.98,
+      "risk": 0.15306122448979587
+    },
+    {
+      "threshold": 0.6,
+      "coverage": 0.91,
+      "risk": 0.13186813186813184
+    },
+    {
+      "threshold": 0.7,
+      "coverage": 0.81,
+      "risk": 0.0864197530864198
+    },
+    {
+      "threshold": 0.8,
+      "coverage": 0.75,
+      "risk": 0.07999999999999996
+    },
+    {
+      "threshold": 0.9,
+      "coverage": 0.64,
+      "risk": 0.0625
+    },
+    {
+      "threshold": 1,
+      "coverage": 0,
+      "risk": null
+    }
+  ],
+  "operational": {
+    "cutoff": 1,
+    "coverage": 0,
+    "accuracy": null
+  },
+  "subgroups": [
+    {
+      "label": 0,
+      "n": 10,
+      "groups": 10,
+      "accuracy": 1,
+      "coverage": 0,
+      "accepted_accuracy": null,
+      "warning": true
+    },
+    {
+      "label": 1,
+      "n": 10,
+      "groups": 10,
+      "accuracy": 0.9,
+      "coverage": 0,
+      "accepted_accuracy": null,
+      "warning": true
+    },
+    {
+      "label": 2,
+      "n": 10,
+      "groups": 10,
+      "accuracy": 0.8,
+      "coverage": 0,
+      "accepted_accuracy": null,
+      "warning": true
+    },
+    {
+      "label": 3,
+      "n": 10,
+      "groups": 10,
+      "accuracy": 0.9,
+      "coverage": 0,
+      "accepted_accuracy": null,
+      "warning": true
+    },
+    {
+      "label": 4,
+      "n": 10,
+      "groups": 10,
+      "accuracy": 0.7,
+      "coverage": 0,
+      "accepted_accuracy": null,
+      "warning": true
+    },
+    {
+      "label": 5,
+      "n": 10,
+      "groups": 10,
+      "accuracy": 0.9,
+      "coverage": 0,
+      "accepted_accuracy": null,
+      "warning": true
+    },
+    {
+      "label": 6,
+      "n": 10,
+      "groups": 10,
+      "accuracy": 0.9,
+      "coverage": 0,
+      "accepted_accuracy": null,
+      "warning": true
+    },
+    {
+      "label": 7,
+      "n": 10,
+      "groups": 10,
+      "accuracy": 0.9,
+      "coverage": 0,
+      "accepted_accuracy": null,
+      "warning": true
+    },
+    {
+      "label": 8,
+      "n": 10,
+      "groups": 10,
+      "accuracy": 0.7,
+      "coverage": 0,
+      "accepted_accuracy": null,
+      "warning": true
+    },
+    {
+      "label": 9,
+      "n": 10,
+      "groups": 10,
+      "accuracy": 0.7,
+      "coverage": 0,
+      "accepted_accuracy": null,
+      "warning": true
+    }
+  ],
+  "confident_errors": 4,
+  "gate": false,
+  "reasons": [
+    "no test examples accepted at cutoff 1.0",
+    "coverage 0.000 is below 0.5"
+  ],
+  "warnings": [
+    "low-support subgroups (n<20 or <10 groups): [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]"
+  ]
+}

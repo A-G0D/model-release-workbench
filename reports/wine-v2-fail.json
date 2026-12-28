@@ -1,0 +1,166 @@
+{
+  "selected": "diag_gaussian",
+  "temperatures": {
+    "shrunk_centroid": 0.25,
+    "diag_gaussian": 0.25
+  },
+  "accuracy": {
+    "validation": {
+      "shrunk_centroid": 0.8888888888888888,
+      "diag_gaussian": 0.9629629629629629,
+      "baseline": 0.4074074074074074
+    },
+    "test": {
+      "shrunk_centroid": 0.9166666666666666,
+      "diag_gaussian": 0.9444444444444444,
+      "baseline": 0.3888888888888889
+    }
+  },
+  "delta": 0.027777777777777776,
+  "ci": [
+    0,
+    0.08333333333333333
+  ],
+  "test_groups": 36,
+  "repeats": [
+    {
+      "shrunk_centroid": 1,
+      "diag_gaussian": 1
+    },
+    {
+      "shrunk_centroid": 0.9642857142857143,
+      "diag_gaussian": 0.9642857142857143
+    },
+    {
+      "shrunk_centroid": 0.9285714285714286,
+      "diag_gaussian": 1
+    },
+    {
+      "shrunk_centroid": 0.9642857142857143,
+      "diag_gaussian": 1
+    },
+    {
+      "shrunk_centroid": 0.8928571428571429,
+      "diag_gaussian": 0.8928571428571429
+    }
+  ],
+  "calibration": {
+    "shrunk_centroid": {
+      "temperature": 0.25,
+      "nll_before": 0.1288197648333393,
+      "nll_after": 0.269445399168914,
+      "brier_before": 0.08618939654568497,
+      "brier_after": 0.14109485198474542,
+      "confident_errors": 2
+    },
+    "diag_gaussian": {
+      "temperature": 0.25,
+      "nll_before": 0.09231343814474119,
+      "nll_after": 0.15984922326465553,
+      "brier_before": 0.0606750474841676,
+      "brier_after": 0.09525662537381305,
+      "confident_errors": 1
+    }
+  },
+  "curve": [
+    {
+      "threshold": 0,
+      "coverage": 1,
+      "risk": 0.05555555555555558
+    },
+    {
+      "threshold": 0.1,
+      "coverage": 1,
+      "risk": 0.05555555555555558
+    },
+    {
+      "threshold": 0.2,
+      "coverage": 1,
+      "risk": 0.05555555555555558
+    },
+    {
+      "threshold": 0.3,
+      "coverage": 1,
+      "risk": 0.05555555555555558
+    },
+    {
+      "threshold": 0.4,
+      "coverage": 1,
+      "risk": 0.05555555555555558
+    },
+    {
+      "threshold": 0.5,
+      "coverage": 1,
+      "risk": 0.05555555555555558
+    },
+    {
+      "threshold": 0.6,
+      "coverage": 1,
+      "risk": 0.05555555555555558
+    },
+    {
+      "threshold": 0.7,
+      "coverage": 0.9722222222222222,
+      "risk": 0.05714285714285716
+    },
+    {
+      "threshold": 0.8,
+      "coverage": 0.9444444444444444,
+      "risk": 0.02941176470588236
+    },
+    {
+      "threshold": 0.9,
+      "coverage": 0.9444444444444444,
+      "risk": 0.02941176470588236
+    },
+    {
+      "threshold": 1,
+      "coverage": 0,
+      "risk": null
+    }
+  ],
+  "operational": {
+    "cutoff": 1,
+    "coverage": 0,
+    "accuracy": null
+  },
+  "subgroups": [
+    {
+      "label": 1,
+      "n": 12,
+      "groups": 12,
+      "accuracy": 0.8333333333333334,
+      "coverage": 0,
+      "accepted_accuracy": null,
+      "warning": true
+    },
+    {
+      "label": 2,
+      "n": 14,
+      "groups": 14,
+      "accuracy": 1,
+      "coverage": 0,
+      "accepted_accuracy": null,
+      "warning": true
+    },
+    {
+      "label": 3,
+      "n": 10,
+      "groups": 10,
+      "accuracy": 1,
+      "coverage": 0,
+      "accepted_accuracy": null,
+      "warning": true
+    }
+  ],
+  "confident_errors": 1,
+  "gate": false,
+  "reasons": [
+    "no test examples accepted at cutoff 1.0",
+    "coverage 0.000 is below 0.5"
+  ],
+  "warnings": [
+    "low-support subgroups (n<20 or <10 groups): [1, 2, 3]",
+    "model selection unstable: 3 of 5 grouped resplits prefer the other model"
+  ]
+}

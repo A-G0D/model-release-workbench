@@ -214,11 +214,13 @@ class OriginalApp:
         self.trace.append({"x": b["x"], "result": out})
         return {"result": out}
 
-class App(Reliability, OriginalApp):
+from analytics import CompareMixin
+
+class App(CompareMixin, Reliability, OriginalApp):
     pass
 
 
-ROUTES = {"/api/" + n: n for n in ("load", "cutoff", "package", "activate", "predict", "export", "replay", "rollback")}
+ROUTES = {"/api/" + n: n for n in ("load", "cutoff", "package", "activate", "predict", "export", "replay", "rollback", "compare")}
 
 
 class Handler(BaseHTTPRequestHandler):

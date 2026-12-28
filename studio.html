@@ -51,6 +51,37 @@ code{font:.85rem ui-monospace,Menlo,monospace;word-break:break-all}
 #rl-panel .actions{display:flex;flex-wrap:wrap;gap:.5rem}
 #rl-panel .actions>*{min-width:0}
 @media (max-width:480px){#rl-panel{padding:.5rem}#rl-panel .actions>*{flex:1 1 100%}}
+.cmp { max-width: 100%; }
+.cmp h3 { margin: 1.2em 0 .4em; font-size: 1.05em; }
+.cmp-note { opacity: .8; }
+.cmp button { font: inherit; padding: .45em .9em; cursor: pointer; }
+.cmp button:disabled { cursor: not-allowed; opacity: .6; }
+.cmp button:focus-visible { outline: 3px solid currentColor; outline-offset: 2px; }
+.cmp-gate { font-weight: 700; padding: .5em .8em; border: 2px solid currentColor; border-left-width: 10px; margin: 0 0 .5em; }
+.cmp-fail { border-style: double; border-left-style: solid; }
+.cmp-list { margin: .3em 0 .8em 1.2em; padding: 0; }
+.cmp-warn { border: 1px dashed currentColor; padding: .3em .8em; margin: .6em 0; }
+.cmp-scroll { overflow-x: auto; max-width: 100%; }
+.cmp-table { border-collapse: collapse; width: 100%; font-size: .92em; margin: .4em 0; }
+.cmp-table caption { text-align: left; font-weight: 600; padding: .3em 0; }
+.cmp-table th, .cmp-table td { border: 1px solid rgba(128, 128, 128, .5); padding: .3em .55em; text-align: left; vertical-align: top; }
+.cmp-table thead th { background: rgba(128, 128, 128, .15); }
+.cmp-svg { display: block; width: 100%; height: auto; max-width: 640px; }
+.cmp-svg text { fill: currentColor; font-size: 11px; }
+.cmp-svg .cmp-label { font-size: 12px; font-weight: 600; }
+.cmp-grid { stroke: currentColor; stroke-opacity: .15; }
+.cmp-axis { stroke: currentColor; stroke-width: 1.5; }
+.cmp-ref { stroke: currentColor; stroke-width: 1; stroke-dasharray: 5 4; opacity: .7; }
+.cmp-line { stroke: currentColor; stroke-width: 2; }
+.cmp-dot { fill: currentColor; }
+.cmp-op { fill: none; stroke: currentColor; stroke-width: 3; }
+@media (max-width: 520px) {
+  .cmp-table { font-size: .85em; }
+  .cmp-svg text { font-size: 13px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .cmp-line { transition: stroke-width .15s; }
+}
 </style></head><body><main>
 <h1>Release Workbench</h1>
 <p class="sub">Offline, local-only model evaluation, release, and verified prediction.</p>
@@ -81,6 +112,31 @@ code{font:.85rem ui-monospace,Menlo,monospace;word-break:break-all}
 <span>Coverage</span><b id="cov"></b><span>Cutoff</span><b id="rcut"></b></div>
 <div class="row"><span id="gate" class="pill"></span></div><ul id="reasons"></ul></section>
 
+<section id="compare" class="cmp" aria-labelledby="cmp-h">
+  <h2 id="cmp-h">Reliability comparison</h2>
+  <p class="cmp-note">Compares both models on held-out data with grouped uncertainty. It does not change the release gate.</p>
+  <p><button id="compare-run" type="button" disabled>Run comparison</button></p>
+  <div id="compare-out" hidden>
+    <p id="compare-gate" class="cmp-gate" role="status"></p>
+    <ul id="compare-reasons" class="cmp-list"></ul>
+    <div id="compare-warnings" class="cmp-warn" hidden>
+      <h3>Warnings (not part of the gate)</h3>
+      <ul class="cmp-list"></ul>
+    </div>
+    <h3>Summary</h3>
+    <div id="compare-summary" class="cmp-scroll"></div>
+    <h3>Risk versus coverage</h3>
+    <div id="compare-chart"></div>
+    <div id="compare-curve" class="cmp-scroll"></div>
+    <h3>Calibration</h3>
+    <div id="compare-calib" class="cmp-scroll"></div>
+    <h3>Validation stability (5 grouped resplits)</h3>
+    <div id="compare-repeats" class="cmp-scroll"></div>
+    <h3>Subgroups (by true label)</h3>
+    <div id="compare-subs" class="cmp-scroll"></div>
+    <p><button id="compare-save" type="button">Download report (JSON)</button></p>
+  </div>
+</section>
 <section><h2>3. Release and activation</h2>
 <div class="row"><button id="pack" disabled>Package release</button>
 <button id="dm" class="alt" disabled>Download model</button>
@@ -149,6 +205,7 @@ const row=(l,v)=>{const d=document.createElement("div");d.className="bar";
 function bars(el,pairs,max,fmt){el.textContent="";
   for(const[k,v]of pairs)el.appendChild(row(k,{frac:max?v/max:0,text:fmt(v)}))}
 function render(){
+  syncComparison();
   const e=S.experiment,a=S.active;
   $("res").hidden=!e;$("apply").disabled=$("refuse").disabled=!e;
   if(e){const r=e.result,c=r.counts;
@@ -324,4 +381,153 @@ function checkFiles() {
   }
   return data;
 }
+let CMP = null;
+
+function cmpKey() {
+  return S.version + '|' + JSON.stringify(S.experiment && S.experiment.result);
+}
+
+function cmpEl(tag, attrs, ...kids) {
+  const e = document.createElement(tag);
+  for (const k in (attrs || {})) e.setAttribute(k, attrs[k]);
+  for (const c of kids) e.append(c);
+  return e;
+}
+
+function cmpSvg(tag, attrs, text) {
+  const e = document.createElementNS('http://www.w3.org/2000/svg', tag);
+  for (const k in (attrs || {})) e.setAttribute(k, attrs[k]);
+  if (text !== undefined) e.textContent = text;
+  return e;
+}
+
+const cmpPct = x => (x === null || x === undefined) ? '\u2014' : (x * 100).toFixed(1) + '%';
+const cmpNum = x => (x === null || x === undefined) ? '\u2014' : Number(x).toFixed(3);
+
+function cmpTable(caption, heads, rows) {
+  const t = cmpEl('table', {class: 'cmp-table'}, cmpEl('caption', {}, caption));
+  const hr = cmpEl('tr');
+  heads.forEach(h => hr.append(cmpEl('th', {scope: 'col'}, h)));
+  t.append(cmpEl('thead', {}, hr));
+  const tb = cmpEl('tbody');
+  rows.forEach(r => {
+    const tr = cmpEl('tr');
+    r.forEach((c, i) => tr.append(i === 0 ? cmpEl('th', {scope: 'row'}, String(c)) : cmpEl('td', {}, String(c))));
+    tb.append(tr);
+  });
+  t.append(tb);
+  return t;
+}
+
+function cmpFill(id, ...kids) {
+  const n = $(id);
+  n.replaceChildren(...kids);
+}
+
+function cmpChart(rep) {
+  const W = 480, H = 300, L = 54, R = 16, T = 14, Bt = 48;
+  const x = v => L + v * (W - L - R), y = v => H - Bt - v * (H - T - Bt);
+  const svg = cmpSvg('svg', {viewBox: `0 0 ${W} ${H}`, role: 'img', class: 'cmp-svg',
+    'aria-labelledby': 'cmp-svg-t cmp-svg-d'});
+  svg.append(cmpSvg('title', {id: 'cmp-svg-t'}, 'Risk versus coverage'));
+  svg.append(cmpSvg('desc', {id: 'cmp-svg-d'},
+    'Error rate among accepted test rows against the share of rows accepted, for the selected calibrated model. Exact values follow in the table.'));
+  [0, 0.25, 0.5, 0.75, 1].forEach(v => {
+    svg.append(cmpSvg('line', {x1: x(v), x2: x(v), y1: y(0), y2: y(1), class: 'cmp-grid'}));
+    svg.append(cmpSvg('line', {x1: x(0), x2: x(1), y1: y(v), y2: y(v), class: 'cmp-grid'}));
+    svg.append(cmpSvg('text', {x: x(v), y: y(0) + 16, 'text-anchor': 'middle', class: 'cmp-tick'}, String(v)));
+    svg.append(cmpSvg('text', {x: L - 8, y: y(v) + 4, 'text-anchor': 'end', class: 'cmp-tick'}, String(v)));
+  });
+  svg.append(cmpSvg('line', {x1: x(0.5), x2: x(0.5), y1: y(0), y2: y(1), class: 'cmp-ref'}));
+  svg.append(cmpSvg('line', {x1: x(0), x2: x(1), y1: y(0.3), y2: y(0.3), class: 'cmp-ref'}));
+  svg.append(cmpSvg('text', {x: x(0.5) + 4, y: y(1) + 12, class: 'cmp-tick'}, 'min coverage 0.5'));
+  svg.append(cmpSvg('text', {x: x(1) - 4, y: y(0.3) - 4, 'text-anchor': 'end', class: 'cmp-tick'}, 'max risk 0.30'));
+  svg.append(cmpSvg('line', {x1: x(0), x2: x(1), y1: y(0), y2: y(0), class: 'cmp-axis'}));
+  svg.append(cmpSvg('line', {x1: x(0), x2: x(0), y1: y(0), y2: y(1), class: 'cmp-axis'}));
+  svg.append(cmpSvg('text', {x: (L + W - R) / 2, y: H - 8, 'text-anchor': 'middle', class: 'cmp-label'},
+    'Coverage (share of test rows accepted)'));
+  svg.append(cmpSvg('text', {transform: `translate(14 ${(T + H - Bt) / 2}) rotate(-90)`, 'text-anchor': 'middle',
+    class: 'cmp-label'}, 'Risk (error rate when accepted)'));
+  const pts = rep.curve.filter(p => p.risk !== null);
+  svg.append(cmpSvg('polyline', {class: 'cmp-line', fill: 'none',
+    points: pts.map(p => `${x(p.coverage)},${y(p.risk)}`).join(' ')}));
+  pts.forEach(p => {
+    const op = p.threshold === rep.operational.cutoff;
+    const c = cmpSvg('circle', {cx: x(p.coverage), cy: y(p.risk), r: op ? 6 : 3.5, class: op ? 'cmp-op' : 'cmp-dot'});
+    c.append(cmpSvg('title', {}, `threshold ${p.threshold}: coverage ${cmpPct(p.coverage)}, risk ${cmpPct(p.risk)}`));
+    svg.append(c);
+    if (op) svg.append(cmpSvg('text', {x: x(p.coverage) + 9, y: y(p.risk) - 9, class: 'cmp-label'},
+      `cutoff ${p.threshold}`));
+  });
+  return svg;
+}
+
+function drawComparison(rep) {
+  const sel = rep.selected, M = ['shrunk_centroid', 'diag_gaussian'];
+  $('compare-out').hidden = false;
+  const g = $('compare-gate');
+  g.textContent = rep.gate ? 'Comparison gate: PASS' : 'Comparison gate: FAIL';
+  g.className = 'cmp-gate ' + (rep.gate ? 'cmp-pass' : 'cmp-fail');
+  cmpFill('compare-reasons', ...rep.reasons.map(r => cmpEl('li', {}, 'Failed: ' + r)));
+  const w = $('compare-warnings');
+  w.hidden = !rep.warnings.length;
+  w.querySelector('ul').replaceChildren(...rep.warnings.map(t => cmpEl('li', {}, t)));
+  const a = rep.accuracy;
+  cmpFill('compare-summary', cmpTable('Held-out accuracy and selection',
+    ['Item', 'Validation', 'Test'],
+    [['Selected model (validation accuracy)', sel, sel]]
+      .concat(M.map(m => [m + ' accuracy', cmpPct(a.validation[m]), cmpPct(a.test[m])]))
+      .concat([['Majority baseline accuracy', cmpPct(a.validation.baseline), cmpPct(a.test.baseline)],
+        ['Delta (diag_gaussian minus shrunk_centroid)', '\u2014',
+          `${cmpPct(rep.delta)}, 95% CI ${cmpPct(rep.ci[0])} to ${cmpPct(rep.ci[1])}`],
+        ['Test groups resampled', '\u2014', rep.test_groups],
+        ['Confident errors (confidence \u2265 0.9)', '\u2014', rep.confident_errors],
+        [`Accepted at cutoff ${rep.operational.cutoff}`, '\u2014',
+          `coverage ${cmpPct(rep.operational.coverage)}, accuracy ${cmpPct(rep.operational.accuracy)}`]])));
+  cmpFill('compare-chart', cmpChart(rep));
+  cmpFill('compare-curve', cmpTable('Exact risk-coverage values (selected calibrated model, test)',
+    ['Threshold', 'Coverage', 'Risk'],
+    rep.curve.map(p => [p.threshold, cmpPct(p.coverage), cmpPct(p.risk)])));
+  cmpFill('compare-calib', cmpTable('Test calibration by model (T = temperature)',
+    ['Model', 'T', 'NLL before', 'NLL after', 'Brier before', 'Brier after', 'Confident errors'],
+    M.map(m => { const c = rep.calibration[m];
+      return [m, c.temperature, cmpNum(c.nll_before), cmpNum(c.nll_after),
+        cmpNum(c.brier_before), cmpNum(c.brier_after), c.confident_errors]; })));
+  cmpFill('compare-repeats', cmpTable('Validation accuracy per grouped resplit',
+    ['Resplit', M[0], M[1]],
+    rep.repeats.map((r, i) => [i + 1, cmpPct(r[M[0]]), cmpPct(r[M[1]])])));
+  cmpFill('compare-subs', cmpTable('Per-label test results at the cutoff',
+    ['Label', 'n', 'Groups', 'Accuracy', 'Coverage', 'Accepted accuracy', 'Support'],
+    rep.subgroups.map(s => [s.label, s.n, s.groups, cmpPct(s.accuracy), cmpPct(s.coverage),
+      cmpPct(s.accepted_accuracy), s.warning ? 'LOW (warning)' : 'ok'])));
+}
+
+function syncComparison() {
+  const b = $('compare-run');
+  if (!b) return;
+  b.disabled = !S || !S.experiment;
+  if (CMP && (!S.experiment || CMP.key !== cmpKey())) {
+    CMP = null;
+    $('compare-out').hidden = true;
+    say('Comparison cleared because the experiment changed. Run it again.');
+  }
+}
+
+(function () {
+  const run = $('compare-run'), sv = $('compare-save');
+  if (run) run.addEventListener('click', act(async () => {
+    say('Running comparison\u2026');
+    const r = await call('/api/compare', {version: S.version});
+    const rep = r && r.comparison;
+    if (!rep) { say('No comparison was returned.'); return; }
+    CMP = {key: cmpKey(), report: rep};
+    drawComparison(rep);
+    say(rep.gate ? 'Comparison finished: gate passed.' : 'Comparison finished: gate failed, see reasons.');
+  }));
+  if (sv) sv.addEventListener('click', () => {
+    if (CMP) save('comparison-v' + S.version + '.json', JSON.stringify(CMP.report, null, 2));
+  });
+  syncComparison();
+})();
+
 </script></body></html>

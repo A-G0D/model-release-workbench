@@ -142,7 +142,7 @@ class StudioTest(unittest.TestCase):
         self.assertIsNone(c.state["active"])
         self.assertFalse(c.state["packaged"])
         self.assertEqual(c.post("/api/cutoff", cutoff=0.7, version=old)[0], 409)
-        self.assertEqual(c.post("/api/predict", x=[0] * 13)[0], 409)
+        self.assertEqual(c.post("/api/predict", x=[0]*13)[0], 422)  # current version exists but no active model is deployed
         self.assertEqual(c.post("/api/activate", source="release")[0], 422)
 
     def test_tamper(self):

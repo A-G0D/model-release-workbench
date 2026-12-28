@@ -11,6 +11,8 @@ from http.server import BaseHTTPRequestHandler
 from pathlib import Path
 
 import pipeline
+from guards import check_headers,bounded
+from reliability import Reliability
 from app import Server, strict_json
 
 HERE = Path(__file__).resolve().parent
@@ -28,7 +30,7 @@ class Stale(Exception):
 
 
 def _schema(v):
-    if v not in SCHEMAS:
+    if type(v) is not str or v not in SCHEMAS:
         raise ValueError("unknown schema")
     return v
 
@@ -90,7 +92,7 @@ def _samples(schema, raw, hold):
     return [{"label": k, "x": v} for k, v in sorted(found.items())]
 
 
-class App:
+class OriginalApp:
     def __init__(self):
         self.lock = threading.Lock()
         self.token = secrets.token_urlsafe(24)
@@ -201,7 +203,7 @@ class App:
 
     def _need_active(self):
         if self.active is None:
-            raise Stale("No active model; activate one.")
+            raise ValueError("no active deployment")
 
     def predict(self, b):
         self.fresh(b)
@@ -212,41 +214,11 @@ class App:
         self.trace.append({"x": b["x"], "result": out})
         return {"result": out}
 
-    def _doc(self):
-        a = self.active
-        return {"format": TRACE_FMT, "schema": a["schema"], "pin": a["pin"], "entries": list(self.trace)}
-
-    def export(self, b):
-        self.fresh(b)
-        self._need_active()
-        return {"trace": self._doc()}
-
-    def replay(self, b):
-        self.fresh(b)
-        self._need_active()
-        t = b.get("trace")
-        t = self._doc() if t is None else t
-        if not isinstance(t, dict) or t.get("format") != TRACE_FMT:
-            raise ValueError("not a v2 trace")
-        if t.get("pin") != self.active["pin"]:
-            raise ValueError("trace belongs to a different model pin")
-        es = t.get("entries")
-        if not isinstance(es, list) or not 0 < len(es) <= MAX_TRACE:
-            raise ValueError("trace needs 1 to %d entries" % MAX_TRACE)
-        bad = []
-        for i, en in enumerate(es):
-            try:
-                want, got = en["result"], self._predict(en["x"])
-                same = (want["label"] == got["label"] and want["abstain"] == got["abstain"]
-                        and math.isclose(want["confidence"], got["confidence"], abs_tol=1e-9))
-            except (KeyError, TypeError, ValueError):
-                same = False
-            if not same:
-                bad.append(i)
-        return {"replay": {"checked": len(es), "mismatched": bad, "ok": not bad}}
+class App(Reliability, OriginalApp):
+    pass
 
 
-ROUTES = {"/api/" + n: n for n in ("load", "cutoff", "package", "activate", "predict", "export", "replay")}
+ROUTES = {"/api/" + n: n for n in ("load", "cutoff", "package", "activate", "predict", "export", "replay", "rollback")}
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -307,6 +279,12 @@ class Handler(BaseHTTPRequestHandler):
         name = ROUTES.get(self.path)
         if name is None:
             return self._json(404, {"ok": False, "error": "not found"})
+        st=check_headers(self.headers)
+        if st:
+            return self._json(st,dict(ok=False,error="invalid request headers"))
+        tok=self.headers.get("X-Workbench-Token")
+        if tok is not None and not tok.isascii():
+            return self._json(400,dict(ok=False,error="X-Workbench-Token must be ASCII"))
         if not hmac.compare_digest(self.headers.get("X-Workbench-Token", ""), app.token):
             return self._json(403, {"ok": False, "error": "bad token"})
         cl = self.headers.get("Content-Length", "")
@@ -316,7 +294,11 @@ class Handler(BaseHTTPRequestHandler):
         if int(cl) > MAX_BODY:
             return self._json(413, {"ok": False, "error": "body too large"})
         try:
-            body = strict_json(self.rfile.read(int(cl)))
+            raw=self.rfile.read(int(cl))
+            if len(raw)!=int(cl):
+                raise ValueError("truncated request body")
+            bounded(raw)
+            body=strict_json(raw)
             if not isinstance(body, dict):
                 raise ValueError("body must be a JSON object")
         except ValueError:

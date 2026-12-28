@@ -189,7 +189,7 @@ def _abstain(conf, cutoff):
     return cutoff >= 1.0 or conf < cutoff
 
 
-def _run(schema, raw, holdout, cutoff):
+def _run(schema, raw, holdout, cutoff, parts_only=False):
     sc = SCHEMAS.get(schema) if type(schema) is str else None
     _need(sc is not None, "unknown schema")
     _need(type(cutoff) in (int, float) and 0.0 <= cutoff <= 1.0, "cutoff must be a number in [0, 1]")
@@ -208,6 +208,8 @@ def _run(schema, raw, holdout, cutoff):
     _need(len(rows) + len(hr) <= MAX_ROWS, "too many rows")
     parts, ncomp = _split(rows, sc["ratios"])
     sets = [[rows[i] for i in p] for p in parts] + ([hr] if hr else [])
+    if parts_only:
+        return tuple(sets)
     fit, val, cal, test = sets
     mean, scale, params = _fit(fit, labels)
 
